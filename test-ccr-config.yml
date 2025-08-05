@@ -1,0 +1,18 @@
+version: 1
+swarm:
+  name: "CCR Code Test Swarm"
+  command: "ccr code"
+  main: "lead"
+  instances:
+    lead:
+      description: "Lead developer using CCR Code"
+      directory: .
+      model: "openrouter,anthropic/claude-sonnet-4"
+      connections: []
+      tools: [Read, Edit, Bash]
+    assistant:
+      description: "Assistant developer"  
+      directory: .
+      model: "sonnet"
+      connections: []
+      tools: [Read, Edit]

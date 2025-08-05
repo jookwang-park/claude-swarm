@@ -107,10 +107,15 @@ module ClaudeSwarm
           key == "RUBYLIB"
       end
 
+      # Parse configured command (supports multi-word commands like "ccr code")
+      command_parts = @config.swarm_command.split(/\s+/)
+      base_command = command_parts.first
+      command_args = command_parts[1..] + ["mcp", "serve"]
+
       {
         "type" => "stdio",
-        "command" => "claude",
-        "args" => ["mcp", "serve"],
+        "command" => base_command,
+        "args" => command_args,
         "env" => clean_env,
       }
     end

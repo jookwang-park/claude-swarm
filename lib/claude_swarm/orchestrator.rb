@@ -434,7 +434,9 @@ module ClaudeSwarm
     end
 
     def build_main_command(instance)
-      parts = ["claude"]
+      # Parse and use configured command (supports multi-word commands like "ccr code")
+      command_parts = @config.swarm_command.split(/\s+/)
+      parts = command_parts.dup
 
       # Only add --model if ANTHROPIC_MODEL env var is not set
       unless ENV["ANTHROPIC_MODEL"]

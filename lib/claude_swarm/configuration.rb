@@ -13,7 +13,7 @@ module ClaudeSwarm
     ENV_VAR_WITH_DEFAULT_PATTERN = /\$\{([^:}]+)(:=([^}]*))?\}/
     O_SERIES_MODEL_PATTERN = /^o\d+(\s+(Preview|preview))?(-pro|-mini|-deep-research|-mini-deep-research)?$/
 
-    attr_reader :config, :config_path, :swarm, :swarm_name, :main_instance, :instances
+    attr_reader :config, :config_path, :swarm, :swarm_name, :main_instance, :instances, :swarm_command
 
     def initialize(config_path, base_dir: nil, options: {})
       @config_path = Pathname.new(config_path).expand_path
@@ -111,6 +111,7 @@ module ClaudeSwarm
       @swarm = @config["swarm"]
       @swarm_name = @swarm["name"]
       @main_instance = @swarm["main"]
+      @swarm_command = @swarm["command"] || "claude"
       @instances = {}
       @swarm["instances"].each do |name, config|
         @instances[name] = parse_instance(name, config)
@@ -182,6 +183,9 @@ module ClaudeSwarm
       # Support both 'tools' (deprecated) and 'allowed_tools' for backward compatibility
       allowed_tools = config["allowed_tools"] || config["tools"] || []
 
+      # Parse model field - support both simple string and provider,model format
+      parsed_model = parse_model_field(config["model"] || "sonnet")
+
       # Parse directory field - support both string and array
       directories = parse_directories(config["directory"])
 
@@ -189,7 +193,9 @@ module ClaudeSwarm
         name: name,
         directory: directories.first, # Keep single directory for backward compatibility
         directories: directories, # New field with all directories
-        model: config["model"] || "sonnet",
+        model: parsed_model[:model], # Use parsed model name only
+        model_provider: parsed_model[:provider], # Store provider info separately
+        original_model: config["model"] || "sonnet", # Keep original for debugging
         connections: Array(config["connections"]),
         tools: Array(allowed_tools), # Keep as 'tools' internally for compatibility
         allowed_tools: Array(allowed_tools),
@@ -310,6 +316,19 @@ module ClaudeSwarm
       return value.to_s if value.is_a?(String) && !value.empty?
 
       raise Error, "Invalid worktree value: #{value.inspect}. Must be true, false, or a non-empty string"
+    end
+
+    def parse_model_field(model_string)
+      return { provider: nil, model: model_string } unless model_string.include?(",")
+
+      parts = model_string.split(",", 2)
+      if parts.size == 2
+        provider = parts[0].strip
+        model = parts[1].strip
+        { provider: provider, model: model }
+      else
+        { provider: nil, model: model_string }
+      end
     end
 
     def validate_openai_env_vars
